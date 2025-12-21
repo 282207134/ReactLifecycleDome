@@ -1,36 +1,88 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# React 生命周期拆分示例（Next.js App Router）
 
-## Getting Started
+本项目演示一种“以生命周期为主线”的页面组织方式：
 
-First, run the development server:
+- **主程序（页面）只负责按生命周期编排**（挂载 → 更新 → 卸载 → 补充说明）
+- **每个生命周期内部的细分内容拆到独立组件中**（说明、清单、交互面板、示例组件等）
+- **注释与文档全部使用中文**，并尽可能详细解释生命周期行为
+
+> 目的：让复杂页面不再把所有逻辑塞在一个文件里，而是按生命周期把“需要在什么时机做什么事情”拆清楚。
+
+---
+
+## 快速开始
+
+启动开发服务器：
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+打开：
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+- http://localhost:3000
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+---
 
-## Learn More
+## 目录结构（核心）
 
-To learn more about Next.js, take a look at the following resources:
+本示例的核心代码在：
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```
+app/
+  page.tsx                      # 页面入口：只负责渲染主程序（生命周期编排组件）
+  components/
+    lifecycle/
+      LifecycleDemo.tsx         # 主程序：按生命周期顺序串联各阶段
+      LifecycleLogger.tsx       # 日志上下文：记录副作用运行/清理顺序
+      LogPanel.tsx              # 日志面板：用于观察生命周期事件
+      phases/                   # 各生命周期阶段（再继续拆分成更小的子组件）
+      examples/                 # 可交互示例组件（挂载/更新/卸载）
+      ui/                       # 通用 UI 组件（例如 PhaseSection）
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+---
 
-## Deploy on Vercel
+## 本示例覆盖的生命周期点（尽量详细）
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+### 1. 渲染阶段（Render）
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- React 调用函数组件，计算 JSX
+- **建议保持纯函数**：不要在渲染阶段发请求、订阅事件、写本地存储等
+
+### 2. 提交阶段（Commit）
+
+- React 将变化提交到 DOM
+- `useLayoutEffect` 在提交后、绘制前运行（适合 DOM 测量与同步布局读写）
+
+### 3. 副作用阶段（Effects）
+
+- `useEffect` 通常在绘制后运行（适合请求、订阅、日志、埋点等）
+- **清理函数**在依赖变化前或卸载时运行，用于释放资源
+
+### 4. 更新阶段（Update）
+
+- 状态/属性/Context 变化会触发更新
+- 更新同样会经历：Render → Commit → Effects，并伴随“清理 → 重新运行”的顺序
+
+### 5. 卸载阶段（Unmount）
+
+- React 不会自动替你清理定时器/订阅/事件监听
+- 需要在 `useEffect` 的 return 中显式释放资源，避免内存泄漏和重复订阅
+
+### 6. Next.js 补充：服务端组件 vs 客户端组件
+
+- App Router 下默认是**服务端组件**（不会在浏览器执行 Hook）
+- 标记 `"use client"` 才会进入浏览器拥有生命周期行为
+
+---
+
+## 扩展建议
+
+如果你要继续用同样思路扩展项目，可以增加更多“阶段组件”，例如：
+
+- 错误边界/异常恢复阶段（Error Boundary）
+- 数据请求生命周期：请求中 → 成功 → 失败 → 重试
+- 路由切换生命周期（进入页面/离开页面的资源管理）
+
+保持原则不变：**主程序只做编排，细节拆到子组件或自定义 Hook**。
